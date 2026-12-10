@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Censo 2022 - Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root{
+      --bg:#f5f7fb; --card:#ffffff; --ink:#1f2a37; --muted:#6b7280;
+      --primary:#2563eb; --primary2:#0ea5e9; --accent:#10b981; --warn:#f59e0b; --rose:#ef4444;
+      --border:#e5e7eb; --shadow:0 6px 18px rgba(15,23,42,.08);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background:var(--bg); color:var(--ink);}
+    header{background:linear-gradient(120deg,#1e3a8a 0%, #2563eb 50%, #0ea5e9 100%); color:#fff; padding:28px 24px 20px;}
+    header .wrap{max-width:1400px;margin:0 auto;display:flex;gap:20px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;}
+    h1{margin:0;font-size:28px;font-weight:700;letter-spacing:.2px}
+    .subtitle{margin-top:6px;color:#dbeafe;font-size:14px}
+    .badge{background:rgba(255,255,255,.18);padding:6px 12px;border-radius:999px;font-size:12px;border:1px solid rgba(255,255,255,.25)}
+    .container{max-width:1400px;margin:0 auto;padding:20px 20px 40px;}
+    .nav{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 20px;}
+    .nav button{border:1px solid var(--border);background:#fff;color:var(--ink);padding:9px 14px;border-radius:10px;cursor:pointer;font-size:13px;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+    .nav button:hover{border-color:#93c5fd;color:var(--primary)}
+    .nav button.active{background:var(--primary);color:#fff;border-color:var(--primary);box-shadow:0 4px 10px rgba(37,99,235,.25)}
+    .panel{display:none;animation:fade .2s ease}
+    .panel.active{display:block}
+    @keyframes fade{from{opacity:.6;transform:translateY(2px)}to{opacity:1;transform:none}}
+    .grid{display:grid;gap:16px}
+    .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+    .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+    @media (max-width:1100px){.g4{grid-template-columns:repeat(2,1fr)}.g3,.g2{grid-template-columns:1fr}}
+    @media (max-width:640px){.g4{grid-template-columns:1fr} h1{font-size:22px}}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:var(--shadow);}
+    .card h3{margin:0 0 4px;font-size:15px;color:#111827}
+    .card .desc{margin:0 0 14px;font-size:12px;color:var(--muted);line-height:1.4}
+    .kpi{display:flex;flex-direction:column;gap:6px;min-height:110px;justify-content:center}
+    .kpi .label{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+    .kpi .value{font-size:30px;font-weight:750;color:#0f172a;line-height:1}
+    .kpi .sub{font-size:12px;color:var(--muted)}
+    .kpi.blue .value{color:var(--primary)} .kpi.teal .value{color:#0891b2} .kpi.green .value{color:#059669} .kpi.amber .value{color:#d97706}
+    .chart-wrap{position:relative;height:360px;width:100%}
+    .chart-wrap.tall{height:460px}
+    .chart-wrap.short{height:300px}
+    .note{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.45}
+    table{width:100%;border-collapse:collapse;font-size:13px}
+    th,td{padding:9px 10px;border-bottom:1px solid var(--border);text-align:right}
+    th:first-child,td:first-child{text-align:left}
+    th{color:#374151;font-weight:600;background:#f9fafb;position:sticky;top:0}
+    tr:hover td{background:#f8fafc}
+    .table-wrap{max-height:420px;overflow:auto;border:1px solid var(--border);border-radius:10px}
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:#eff6ff;color:#1d4ed8;margin-left:6px}
+    .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+    .controls label{font-size:13px;color:#374151}
+    select{padding:7px 10px;border-radius:8px;border:1px solid var(--border);background:#fff;font-size:13px;color:var(--ink)}
+    .footer{margin-top:26px;padding:16px 4px;color:var(--muted);font-size:12px;line-height:1.6}
+    .footer a{color:var(--primary);text-decoration:none}
+    .section-title{font-size:18px;margin:0 0 14px;color:#111827;font-weight:700}
+    .kpi-row{margin-bottom:16px}
+    .heatmap td,.heatmap th{text-align:center;padding:8px 6px;font-size:12px}
+    .heatmap th:first-child,.heatmap td:first-child{text-align:left;min-width:180px}
+    .legend{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--muted);margin:8px 0 0;flex-wrap:wrap}
+    .swatch{width:14px;height:14px;border-radius:3px;display:inline-block;vertical-align:middle;margin-right:4px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div>
+        <h1>Dashboard Censo Nacional 2022</h1>
+        <div class="subtitle">Argentina y Catamarca &middot; Visualización interactiva de los datos de <code>datos_censo_2022.xlsx</code></div>
+      </div>
+      <div class="badge">Fuente: INDEC &middot; Resultados definitivos</div>
+    </div>
+  </header>
+  <div class="container">
+    <div class="nav" id="nav">
+      <button class="active" data-panel="p-resumen">Resumen</button>
+      <button data-panel="p-provincias">Provincias</button>
+      <button data-panel="p-servicios">Servicios y cocina</button>
+      <button data-panel="p-catamarca">Catamarca</button>
+      <button data-panel="p-demografia">Demografía</button>
+      <button data-panel="p-educacion">Educación y salud</button>
+    </div>
+
+    <section class="panel active" id="p-resumen">
+      <div class="grid g4 kpi-row">
+        <div class="card kpi blue"><div class="label">Población Argentina</div><div class="value" id="kpi-ar-pop">-</div><div class="sub">Censo 2022</div></div>
+        <div class="card kpi teal"><div class="label">Población Catamarca</div><div class="value" id="kpi-cat-pop">-</div><div class="sub">Censo 2022</div></div>
+        <div class="card kpi green"><div class="label">Hogares Argentina</div><div class="value" id="kpi-ar-hog">-</div><div class="sub">Total de hogares</div></div>
+        <div class="card kpi amber"><div class="label">Hogares Catamarca</div><div class="value" id="kpi-cat-hog">-</div><div class="sub">Total de hogares</div></div>
+      </div>
+      <div class="grid g2">
+        <div class="card">
+          <h3>Población: Argentina y Catamarca</h3>
+          <p class="desc">Comparación de población total y hogares (2022).</p>
+          <div class="chart-wrap short"><canvas id="chTotalesPop"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Participación de Catamarca en el total nacional</h3>
+          <p class="desc">Porcentaje que representa Catamarca sobre el total del país.</p>
+          <div class="chart-wrap short"><canvas id="chParticipacion"></canvas></div>
+          <div class="note" id="noteParticipacion"></div>
+        </div>
+      </div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card">
+          <h3>Evolución de la población nacional</h3>
+          <p class="desc">Población total del país en cada censo nacional (1869-2022).</p>
+          <div class="chart-wrap"><canvas id="chHistorico"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Crecimiento intercensal (personas)</h3>
+          <p class="desc">Aumento de población entre cada censo y el anterior.</p>
+          <div class="chart-wrap"><canvas id="chCrecimiento"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-provincias">
+      <div class="grid g2">
+        <div class="card">
+          <h3>Población por provincia (2022) <span class="pill">Top 15</span></h3>
+          <p class="desc">Las 15 provincias con mayor población en 2022.</p>
+          <div class="chart-wrap tall"><canvas id="chProvPop"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Crecimiento 2010-2022 (%)</h3>
+          <p class="desc">Variación porcentual de población por provincia entre censos 2010 y 2022.</p>
+          <div class="chart-wrap tall"><canvas id="chProvCrec"></canvas></div>
+        </div>
+      </div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card">
+          <h3>Densidad y superficie</h3>
+          <p class="desc">Cada burbuja es una provincia: eje X = superficie (km²), eje Y = densidad (hab/km²), tamaño = población. CABA se excluye por defecto por su densidad extrema.</p>
+          <div class="chart-wrap tall"><canvas id="chBurbujas"></canvas></div>
+          <div class="controls" style="margin-top:10px"><label><input type="checkbox" id="chkCABA"> Incluir CABA</label></div>
+        </div>
+        <div class="card">
+          <h3>Tabla de provincias</h3>
+          <p class="desc">Datos completos por provincia (ordenados por población 2022).</p>
+          <div class="table-wrap" id="tblProvincias"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-servicios">
+      <div class="card" style="margin-bottom:16px">
+        <h3>Acceso a servicios por provincia (% de hogares)</h3>
+        <p class="desc">Mapa de calor: colores más intensos indican mayor cobertura. Porcentajes sobre el total de hogares de cada provincia.</p>
+        <div class="table-wrap" style="max-height:520px" id="tblHeatmap"></div>
+        <div class="legend">
+          <span><span class="swatch" style="background:#fecaca"></span>&lt; 40%</span>
+          <span><span class="swatch" style="background:#fde68a"></span>40-69%</span>
+          <span><span class="swatch" style="background:#bbf7d0"></span>70-89%</span>
+          <span><span class="swatch" style="background:#4ade80"></span>90%+</span>
+        </div>
+      </div>
+      <div class="grid g2">
+        <div class="card">
+          <h3>Combustible para cocinar por provincia</h3>
+          <p class="desc">Distribución (%) de hogares según combustible principal. Seleccione una región para facilitar la lectura.</p>
+          <div class="controls">
+            <label for="selCocina">Ver:</label>
+            <select id="selCocina">
+              <option value="norte">Noroeste / NEA (incluye Catamarca)</option>
+              <option value="cuyo">Cuyo</option>
+              <option value="centro">Centro y Litoral</option>
+              <option value="patagonia">Patagonia</option>
+              <option value="top10">10 provincias más pobladas</option>
+            </select>
+          </div>
+          <div class="chart-wrap tall"><canvas id="chCocina"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Densidad vs. acceso a internet</h3>
+          <p class="desc">Cada punto es una provincia. Relación entre densidad poblacional y conectividad hogareña.</p>
+          <div class="chart-wrap tall"><canvas id="chDispersion"></canvas></div>
+          <div class="controls" style="margin-top:10px"><label><input type="checkbox" id="chkCABADisp"> Incluir CABA (densidad extrema)</label></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-catamarca">
+      <div class="grid g2">
+        <div class="card">
+          <h3>Catamarca vs. total del país</h3>
+          <p class="desc">Comparación de indicadores de hogares, cobertura de salud y composición por sexo (%).</p>
+          <div class="chart-wrap tall"><canvas id="chRadar"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Indicadores comparativos</h3>
+          <p class="desc">Detalle de los valores usados en la comparación.</p>
+          <div class="table-wrap" id="tblComparacion"></div>
+          <div class="note" style="margin-top:14px">Lectura: Catamarca supera al promedio nacional en agua de red y cobertura de obra social/prepaga, pero está por debajo en cloaca y especialmente en gas de red para cocinar.</div>
+        </div>
+      </div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card">
+          <h3>Población por departamento de Catamarca (2022)</h3>
+          <p class="desc">Departamentos ordenados por población en 2022 (comparado con 2010).</p>
+          <div class="chart-wrap tall"><canvas id="chDeptos"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Variación 2010-2022 por departamento</h3>
+          <p class="desc">Crecimiento porcentual de población entre censos.</p>
+          <div class="chart-wrap tall"><canvas id="chDeptosVar"></canvas></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <h3>Detalle departamental</h3>
+        <p class="desc">Población 2010, 2022 y variación por departamento.</p>
+        <div class="table-wrap" id="tblDeptos"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-demografia">
+      <div class="grid g2">
+        <div class="card">
+          <h3>Pirámide de población (Argentina, 2022)</h3>
+          <p class="desc">Distribución por grupo de edad y sexo registrado al nacer. Varones a la izquierda, mujeres a la derecha.</p>
+          <div class="chart-wrap tall"><canvas id="chPiramide"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Población de 65 años y más (%)</h3>
+          <p class="desc">Evolución de la participación de personas mayores en Argentina y Catamarca (1970-2022).</p>
+          <div class="chart-wrap tall"><canvas id="chMayores"></canvas></div>
+          <div class="note">Ambas jurisdicciones muestran envejecimiento progresivo; Argentina mantiene una proporción de mayores superior a la de Catamarca.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="p-educacion">
+      <div class="grid g2">
+        <div class="card">
+          <h3>Máximo nivel educativo alcanzado (Argentina, 2022)</h3>
+          <p class="desc">Población según nivel máximo alcanzado, desagregado en completo e incompleto.</p>
+          <div class="chart-wrap tall"><canvas id="chNivel"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Recorrido educativo (embudo)</h3>
+          <p class="desc">Personas de 5 años y más que ya no asisten, según la etapa alcanzada/terminada.</p>
+          <div class="chart-wrap tall"><canvas id="chEmbudo"></canvas></div>
+        </div>
+      </div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card">
+          <h3>Cobertura de salud</h3>
+          <p class="desc">Población en viviendas particulares por tipo de cobertura.</p>
+          <div class="controls">
+            <label for="selSalud">Jurisdicción:</label>
+            <select id="selSalud"><option value="Argentina">Argentina</option><option value="Catamarca">Catamarca</option></select>
+          </div>
+          <div class="chart-wrap"><canvas id="chSalud"></canvas></div>
+        </div>
+        <div class="card">
+          <h3>Población por sexo registrado al nacer</h3>
+          <p class="desc">Distribución de la población total por sexo.</p>
+          <div class="controls">
+            <label for="selSexo">Jurisdicción:</label>
+            <select id="selSexo"><option value="Argentina">Argentina</option><option value="Catamarca">Catamarca</option></select>
+          </div>
+          <div class="chart-wrap"><canvas id="chSexo"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="footer">
+      <strong>Fuente:</strong> INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos.
+      <a href="https://censo.gob.ar/index.php/datos_definitivos/" target="_blank" rel="noopener">censo.gob.ar</a>
+      &middot; Serie histórica: DGEC Entre Ríos.
+      <br/>Dashboard generado a partir de <code>datos_censo_2022.xlsx</code>. Gráficos interactivos (pasar el cursor para ver valores).
+    </div>
+  </div>
+<script>
+const DATA = {"1 Totales": [["Números clave: Argentina y Catamarca. Año 2022"], ["Gráficos del paso 38: Indicadores (KPI) con contador animado, Velocímetro, Barra de progreso"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], ["Nota: Los porcentajes están calculados sobre el total de hogares."], [], ["Indicador", "Argentina", "Catamarca"], ["Población total", 45892285, 429562], ["Hogares", 15932302, 135153], ["Viviendas particulares ocupadas", 15699016, 131978], ["Superficie (km²)", 3669710.7, 101486.1], ["Densidad (habitantes por km²)", 12.5, 4.2], ["Edad mediana (años)", 32, 31], ["Hogares con internet en la vivienda (%)", 76.5, 63.7], ["Hogares con computadora o tablet (%)", 57.2, 48.1], ["Hogares con agua de red (%)", 85, 93.8], ["Hogares con cloaca (%)", 61.3, 51.6]], "2 Provincias": [["Población, superficie y densidad por provincia. Años 2010 y 2022"], ["Gráficos del paso 38: Gráfico de barras, Barras horizontales, Gráfico de burbujas, Tabla de datos"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], ["Nota: Burbujas: superficie en el eje X, densidad en el eje Y y el tamaño de la burbuja según la población."], [], ["Provincia", "Población 2010", "Población 2022", "Crecimiento 2010-2022 (%)", "Mujeres 2022", "Varones 2022", "Superficie (km²)", "Densidad 2022 (hab/km²)"], ["Ciudad Autónoma de Buenos Aires", 2890151, 3121707, 8, 1681834, 1439873, 205.9, 15161.3], ["Buenos Aires", 15625084, 17523996, 12.2, 9053427, 8470569, 305907.4, 57.3], ["Catamarca", 367828, 429562, 16.8, 219098, 210464, 101486.1, 4.2], ["Chaco", 1055259, 1129606, 7, 581951, 547655, 99763.3, 11.3], ["Chubut", 509108, 592621, 16.4, 301209, 291412, 224302.3, 2.6], ["Córdoba", 3308876, 3840905, 16.1, 1984510, 1856395, 164707.8, 23.3], ["Corrientes", 992595, 1212696, 22.2, 623687, 589009, 89123.3, 13.6], ["Entre Ríos", 1235994, 1425578, 15.3, 732031, 693547, 78383.7, 18.2], ["Formosa", 530162, 607419, 14.6, 310609, 296810, 75488.3, 8], ["Jujuy", 673307, 811611, 20.5, 418021, 393590, 53244.2, 15.2], ["La Pampa", 318951, 361859, 13.5, 184001, 177858, 143492.5, 2.5], ["La Rioja", 333642, 383865, 15.1, 196517, 187348, 91493.7, 4.2], ["Mendoza", 1738929, 2043540, 17.5, 1053962, 989578, 149069.2, 13.7], ["Misiones", 1101593, 1278873, 16.1, 652797, 626076, 29911.4, 42.8], ["Neuquén", 551266, 710814, 28.9, 361726, 349088, 94422, 7.5], ["Río Negro", 638645, 750768, 17.6, 383911, 366857, 202168.6, 3.7], ["Salta", 1214441, 1441351, 18.7, 738512, 702839, 155340.5, 9.3], ["San Juan", 681055, 822853, 20.8, 421652, 401201, 88296.2, 9.3], ["San Luis", 432310, 542069, 25.4, 276742, 265327, 75347.1, 7.2], ["Santa Cruz", 273964, 337226, 23.1, 170093, 167133, 244457.5, 1.4], ["Santa Fe", 3194537, 3544908, 11, 1834649, 1710259, 133249.1, 26.6], ["Santiago del Estero", 874006, 1060906, 21.4, 539363, 521543, 136934.3, 7.7], ["Tierra del Fuego", 127205, 185732, 46, 93392, 92340, 910324.4, 0.2], ["Tucumán", 1448188, 1731820, 19.6, 891800, 840020, 22592.1, 76.7]], "3 Cocina": [["Hogares por combustible que usan principalmente para cocinar, por provincia. Año 2022"], ["Gráficos del paso 38: Gráfico de barras apiladas"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], [], ["Provincia", "Electricidad", "Gas de red", "Gas en tubo o a granel", "Gas en garrafa", "Leña o carbón", "Otro", "Total de hogares"], ["Ciudad Autónoma de Buenos Aires", 208200, 1104645, 6843, 83423, 1781, 1843, 1406735], ["Buenos Aires", 274347, 3622340, 120615, 2013878, 14415, 5955, 6051550], ["Catamarca", 3717, 20681, 4574, 101417, 4569, 195, 135153], ["Chaco", 11513, 5487, 21316, 317713, 18182, 276, 374487], ["Chubut", 4365, 185626, 2513, 20060, 2614, 79, 215257], ["Córdoba", 40637, 710758, 62296, 574750, 4775, 1184, 1394400], ["Corrientes", 12072, 5006, 19773, 323898, 18044, 336, 379129], ["Entre Ríos", 7929, 154407, 18085, 315765, 4145, 329, 500660], ["Formosa", 4275, 1812, 11146, 162624, 18139, 210, 198206], ["Jujuy", 5607, 86104, 2403, 140389, 10726, 477, 245706], ["La Pampa", 2452, 126650, 1837, 10380, 225, 29, 141573], ["La Rioja", 7502, 14036, 4712, 97989, 1897, 120, 126256], ["Mendoza", 23799, 415860, 12283, 195560, 3776, 906, 652184], ["Misiones", 11282, 11119, 8443, 355550, 39025, 248, 425667], ["Neuquén", 5743, 217340, 2588, 29610, 1989, 111, 257381], ["Río Negro", 5557, 230945, 4168, 35603, 2526, 136, 278935], ["Salta", 12849, 191893, 4121, 178454, 30326, 787, 418430], ["San Juan", 12249, 124754, 5524, 102481, 1889, 197, 247094], ["San Luis", 7682, 94879, 5035, 76220, 1567, 166, 185549], ["Santa Cruz", 2506, 110926, 1696, 3623, 400, 111, 119262], ["Santa Fe", 34818, 619291, 47705, 582249, 4609, 1295, 1289967], ["Santiago del Estero", 5786, 74372, 3955, 206349, 26303, 227, 316992], ["Tierra del Fuego", 2754, 54532, 5025, 3591, 194, 91, 66187], ["Tucumán", 11296, 206728, 6013, 272060, 8578, 867, 505542]], "4 Servicios": [["Porcentaje de hogares con cada servicio, por provincia. Año 2022"], ["Gráficos del paso 38: Mapa de calor"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], ["Nota: Porcentajes sobre el total de hogares de cada provincia."], [], ["Provincia", "Agua de red (%)", "Cloaca (%)", "Gas de red para cocinar (%)", "Internet en la vivienda (%)", "Computadora o tablet (%)"], ["Ciudad Autónoma de Buenos Aires", 98, 98.8, 78.5, 90, 80], ["Buenos Aires", 76.3, 59.4, 59.9, 81.4, 58], ["Catamarca", 93.8, 51.6, 15.3, 63.7, 48.1], ["Chaco", 76.6, 32.4, 1.5, 62, 44.4], ["Chubut", 96.2, 81.2, 86.2, 78.6, 62.9], ["Córdoba", 93.8, 45, 51, 77.8, 58.2], ["Corrientes", 88.5, 60.6, 1.3, 56.8, 44.3], ["Entre Ríos", 91.1, 78.3, 30.8, 74, 54.4], ["Formosa", 77.8, 41.4, 0.9, 56.4, 37.2], ["Jujuy", 95.7, 66.5, 35, 66.7, 46], ["La Pampa", 84.8, 67.4, 89.5, 85.6, 62.5], ["La Rioja", 93.3, 59.1, 11.1, 75, 55.6], ["Mendoza", 92.6, 66.9, 63.8, 75, 53.4], ["Misiones", 79.7, 25.4, 2.6, 61.4, 41.7], ["Neuquén", 92.9, 75.6, 84.4, 77.1, 62.2], ["Río Negro", 92.3, 67.3, 82.8, 75.1, 60.3], ["Salta", 91.2, 69.3, 45.9, 62.7, 46.9], ["San Juan", 94.5, 48, 50.5, 63.6, 48.1], ["San Luis", 93.2, 73.7, 51.1, 78.2, 56.6], ["Santa Cruz", 89.7, 79.8, 93, 85.2, 66.6], ["Santa Fe", 85.2, 59.5, 48, 76.8, 58], ["Santiago del Estero", 79.2, 26.9, 23.5, 46.7, 37.4], ["Tierra del Fuego", 93.5, 90.3, 82.4, 82.6, 71.9], ["Tucumán", 90.3, 52.7, 40.9, 64.2, 46.8]], "5 Catamarca vs pais": [["Catamarca comparada con el total del país. Año 2022"], ["Gráficos del paso 38: Gráfico de radar"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], [], ["Indicador (% de hogares, salvo salud)", "Argentina", "Catamarca"], ["Agua de red", 85, 93.8], ["Cloaca", 61.3, 51.6], ["Gas de red para cocinar", 52.7, 15.3], ["Internet en la vivienda", 76.5, 63.7], ["Computadora o tablet", 57.2, 48.1], ["Obra social o prepaga (% de personas)", 60.9, 56.5]], "6 Densidad e internet": [["Densidad de población y hogares con internet, por provincia. Año 2022"], ["Gráficos del paso 38: Gráfico de dispersión"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], ["Nota: Cada punto es una provincia. La Ciudad de Buenos Aires tiene una densidad muy alta: conviene probar el gráfico con y sin ella."], [], ["Provincia", "Densidad (hab/km²)", "Hogares con internet (%)"], ["Ciudad Autónoma de Buenos Aires", 15161.3, 90], ["Buenos Aires", 57.3, 81.4], ["Catamarca", 4.2, 63.7], ["Chaco", 11.3, 62], ["Chubut", 2.6, 78.6], ["Córdoba", 23.3, 77.8], ["Corrientes", 13.6, 56.8], ["Entre Ríos", 18.2, 74], ["Formosa", 8, 56.4], ["Jujuy", 15.2, 66.7], ["La Pampa", 2.5, 85.6], ["La Rioja", 4.2, 75], ["Mendoza", 13.7, 75], ["Misiones", 42.8, 61.4], ["Neuquén", 7.5, 77.1], ["Río Negro", 3.7, 75.1], ["Salta", 9.3, 62.7], ["San Juan", 9.3, 63.6], ["San Luis", 7.2, 78.2], ["Santa Cruz", 1.4, 85.2], ["Santa Fe", 26.6, 76.8], ["Santiago del Estero", 7.7, 46.7], ["Tierra del Fuego", 0.2, 82.6], ["Tucumán", 76.7, 64.2]], "7 Censos 1869-2022": [["Población total del país en cada censo nacional. 1869 a 2022"], ["Gráficos del paso 38: Gráfico de líneas, Gráfico de área"], ["Fuente: INDEC, Censos Nacionales de Población, publicado por la DGEC de Entre Ríos. https://www.entrerios.gov.ar/dgec/censos-historicos/"], [], ["Año del censo", "Población total"], [1869, 1830214], [1895, 4044911], [1914, 7903662], [1947, 15893827], [1960, 20013793], [1970, 23364431], [1980, 27949480], [1991, 32615528], [2001, 36260130], [2010, 40117096], [2022, 45892285]], "8 Mayores de 65": [["Porcentaje de población de 65 años y más. Censos 1970 a 2022"], ["Gráficos del paso 38: Gráfico de líneas (dos líneas)"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], [], ["Año del censo", "Argentina (%)", "Catamarca (%)"], [1970, 7, 6.5], [1980, 8.2, 6.9], [1991, 8.9, 6.8], [2001, 9.9, 7.2], [2010, 10.2, 7.9], [2022, 11.8, 10.1]], "9 Salud y sexo": [["Población por tipo de cobertura de salud y por sexo. Año 2022"], ["Gráficos del paso 38: Gráfico de torta, Gráfico de dona, Gráfico de área polar"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], ["Nota: Cobertura de salud: población en viviendas particulares. Sexo: población total. Cada grupo (salud, sexo) es un gráfico distinto."], [], ["Categoría", "Argentina", "Catamarca"], ["Cobertura de salud: obra social o prepaga (incluye PAMI)", 27787124, 241714], ["Cobertura de salud: programas o planes estatales", 1514231, 11996], ["Cobertura de salud: no tiene", 16317432, 173915], ["Sexo registrado al nacer: mujeres", 23705494, 219098], ["Sexo registrado al nacer: varones", 22186791, 210464]], "10 Educacion": [["Hasta dónde llegó en la escuela la población de 5 años y más que ya no asiste. Total del país. Año 2022"], ["Gráficos del paso 38: Gráfico de embudo"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], ["Nota: Calculado con el cuadro 3 de Educación: cada etapa suma a quienes terminaron ese nivel y a quienes llegaron a uno más alto."], [], ["Etapa", "Personas"], ["Asistió a la escuela (y ya no asiste)", 27589623], ["Terminó el primario o más", 25099512], ["Terminó el secundario o más", 14890498], ["Terminó terciario o universitario, o más", 5391111], ["Terminó un posgrado", 588234]], "11 Nivel educativo": [["Máximo nivel educativo alcanzado, completo e incompleto. Total del país. Año 2022"], ["Gráficos del paso 38: Gráfico de barras apiladas, Tabla de datos"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], [], ["Nivel", "Total", "Incompleto", "Completo"], ["Sin instrucción", 144561], ["Primario", 7448294, 2007408, 5440886], ["EGB", 213491, 88235, 125256], ["Secundario", 11549771, 4528609, 7021162], ["Polimodal", 416225, 114263, 301962], ["Terciario no universitario", 3402974, 847404, 2555570], ["Universitario de grado", 3499476, 1328859, 2170617], ["Posgrado", 664924, 76690, 588234], ["Ignorado", 249907]], "12 Edades": [["Población por grupo de edad y sexo registrado al nacer. Total del país. Año 2022"], ["Gráficos del paso 38: Barras horizontales (pirámide de población)"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], [], ["Edad", "Mujeres", "Varones"], ["0-4", 1404211, 1442339], ["5-9", 1773600, 1825647], ["10-14", 1788414, 1845146], ["15-19", 1768387, 1800681], ["20-24", 1779791, 1757472], ["25-29", 1824075, 1755496], ["30-34", 1787492, 1706782], ["35-39", 1692147, 1616211], ["40-44", 1713874, 1617796], ["45-49", 1488369, 1386629], ["50-54", 1281024, 1177301], ["55-59", 1158048, 1044857], ["60-64", 1057693, 929041], ["65-69", 946014, 796143], ["70-74", 799212, 627993], ["75-79", 611035, 424945], ["80-84", 416290, 246155], ["85-89", 251111, 120259], ["90-94", 123092, 47507], ["95-99", 35500, 12508], ["100 y más", 4884, 1409]], "13 Deptos Catamarca": [["Población por departamento de Catamarca. Años 2010 y 2022"], ["Gráficos del paso 38: Gráfico de barras, Barras horizontales, Tabla de datos"], ["Fuente: INDEC, Censo Nacional de Población, Hogares y Viviendas 2022. Resultados definitivos. https://censo.gob.ar/index.php/datos_definitivos/"], [], ["Departamento", "Población 2010", "Población 2022", "Variación absoluta", "Variación (%)"], ["Ambato", 4463, 5129, 666, 14.9], ["Ancasti", 2917, 3302, 385, 13.2], ["Andalgalá", 18132, 19678, 1546, 8.5], ["Antofagasta de la Sierra", 1436, 2022, 586, 40.8], ["Belén", 27843, 30569, 2726, 9.8], ["Capayán", 16085, 19885, 3800, 23.6], ["Capital", 159703, 186947, 27244, 17.1], ["El Alto", 3570, 4375, 805, 22.5], ["Fray Mamerto Esquiú", 11896, 14625, 2729, 22.9], ["La Paz", 22638, 26370, 3732, 16.5], ["Paclín", 4185, 4725, 540, 12.9], ["Pomán", 10776, 12260, 1484, 13.8], ["Santa María", 22548, 26929, 4381, 19.4], ["Santa Rosa", 12034, 13322, 1288, 10.7], ["Tinogasta", 22360, 25395, 3035, 13.6], ["Valle Viejo", 27242, 34029, 6787, 24.9]]};
+const fmt = (n) => { if (n === null || n === undefined || Number.isNaN(n)) return '-'; return Number(n).toLocaleString('es-AR'); };
+const fmtDec = (n, d=1) => Number(n).toLocaleString('es-AR', {minimumFractionDigits:d, maximumFractionDigits:d});
+
+function findHeaderRow(sheetName, firstHeaderName) {
+  const s = DATA[sheetName];
+  for (let i=0;i<s.length;i++){ const r=s[i]; if (r && r[0] === firstHeaderName) return i+1; }
+  for (let i=0;i<s.length;i++){ const r=s[i]; if (r && r.includes(firstHeaderName)) return i+1; }
+  return 1;
+}
+function rows(sheetName, headerRowIdx) {
+  const s = DATA[sheetName];
+  const header = s[headerRowIdx - 1];
+  const out = [];
+  for (let i = headerRowIdx; i < s.length; i++) {
+    const r = s[i];
+    if (!r || r.length === 0) continue;
+    if (r.length === 1 && typeof r[0] === 'string' && r[0].length > 40) continue;
+    const obj = {};
+    header.forEach((h, idx) => { if (h != null) obj[h] = r[idx] != null ? r[idx] : null; });
+    const first = obj[header[0]];
+    if (typeof first === 'string' && (first.startsWith('Nota:') || first.startsWith('Fuente:') || first.startsWith('Gráficos') || first.startsWith('N'))) {
+      // keep real data rows like "Neuquén"? No, real data won't start with these prefixes except maybe none.
+      if (first.startsWith('Nota:') || first.startsWith('Fuente:') || first.startsWith('Gráficos')) continue;
+    }
+    const vals = Object.values(obj).filter(v => v !== null && v !== undefined);
+    if (vals.length >= 2) out.push(obj);
+  }
+  return {header, rows: out};
+}
+function tableFromObjects(containerId, headers, objects) {
+  const el = document.getElementById(containerId);
+  let html = '<table><thead><tr>' + headers.map(h=>`<th>${h.label}</th>`).join('') + '</tr></thead><tbody>';
+  for (const o of objects) {
+    html += '<tr>' + headers.map(h => {
+      const v = o[h.key];
+      const fv = h.fmt ? h.fmt(v, o) : (v == null ? '-' : (typeof v === 'number' ? fmt(v) : v));
+      return `<td>${fv}</td>`;
+    }).join('') + '</tr>';
+  }
+  html += '</tbody></table>';
+  el.innerHTML = html;
+}
+Chart.defaults.font.family = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+Chart.defaults.color = '#374151';
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+
+const nav = document.getElementById('nav');
+nav.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-panel]');
+  if (!btn) return;
+  nav.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById(btn.dataset.panel).classList.add('active');
+  window.dispatchEvent(new Event('resize'));
+});
+
+// data
+const tot = rows('1 Totales', findHeaderRow('1 Totales','Indicador')).rows;
+const prov = rows('2 Provincias', findHeaderRow('2 Provincias','Provincia')).rows;
+const cocina = rows('3 Cocina', findHeaderRow('3 Cocina','Provincia')).rows;
+const servicios = rows('4 Servicios', findHeaderRow('4 Servicios','Provincia')).rows;
+const comp = rows('5 Catamarca vs pais', findHeaderRow('5 Catamarca vs pais','Indicador (% de hogares, salvo salud)')).rows;
+const densInet = rows('6 Densidad e internet', findHeaderRow('6 Densidad e internet','Provincia')).rows;
+const hist = rows('7 Censos 1869-2022', findHeaderRow('7 Censos 1869-2022','Año del censo')).rows;
+const mayores = rows('8 Mayores de 65', findHeaderRow('8 Mayores de 65','Año del censo')).rows;
+const saludSexo = rows('9 Salud y sexo', findHeaderRow('9 Salud y sexo','Categoría')).rows;
+const embudo = rows('10 Educacion', findHeaderRow('10 Educacion','Etapa')).rows;
+const nivel = rows('11 Nivel educativo', findHeaderRow('11 Nivel educativo','Nivel')).rows;
+const edades = rows('12 Edades', findHeaderRow('12 Edades','Edad')).rows;
+const deptos = rows('13 Deptos Catamarca', findHeaderRow('13 Deptos Catamarca','Departamento')).rows;
+
+// KPIs
+const getTot = (name) => tot.find(r => r['Indicador'] === name) || {};
+const popAR = getTot('Población total')['Argentina'];
+const popCAT = getTot('Población total')['Catamarca'];
+const hogAR = getTot('Hogares')['Argentina'];
+const hogCAT = getTot('Hogares')['Catamarca'];
+document.getElementById('kpi-ar-pop').textContent = fmt(popAR);
+document.getElementById('kpi-cat-pop').textContent = fmt(popCAT);
+document.getElementById('kpi-ar-hog').textContent = fmt(hogAR);
+document.getElementById('kpi-cat-hog').textContent = fmt(hogCAT);
+
+// Resumen
+new Chart(document.getElementById('chTotalesPop'), {type:'bar', data:{labels:['Población total','Hogares'], datasets:[{label:'Argentina',data:[popAR,hogAR],backgroundColor:'#2563eb',borderRadius:6},{label:'Catamarca',data:[popCAT,hogCAT],backgroundColor:'#0ea5e9',borderRadius:6}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmt(c.raw)}}},scales:{y:{ticks:{callback:(v)=>fmt(v)}}}}});
+const pctCatPop = (popCAT/popAR*100); const pctCatHog = (hogCAT/hogAR*100);
+new Chart(document.getElementById('chParticipacion'), {type:'doughnut', data:{labels:['Catamarca','Resto del país'], datasets:[{data:[pctCatPop,100-pctCatPop],backgroundColor:['#0ea5e9','#dbeafe'],borderWidth:0}]}, options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:(c)=>c.label+': '+fmtDec(c.raw,3)+'%'}}}}});
+document.getElementById('noteParticipacion').innerHTML = `Catamarca representa <strong>${fmtDec(pctCatPop,3)}%</strong> de la población nacional y <strong>${fmtDec(pctCatHog,3)}%</strong> de los hogares.`;
+
+const histLabels = hist.map(r=>r['Año del censo']);
+const histVals = hist.map(r=>r['Población total']);
+new Chart(document.getElementById('chHistorico'), {type:'line', data:{labels:histLabels, datasets:[{label:'Población total',data:histVals,borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,0.12)',fill:true,tension:0.25,pointRadius:4,pointBackgroundColor:'#2563eb'}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>fmt(c.raw)+' habitantes'}}},scales:{y:{ticks:{callback:(v)=>fmt(v)}}}}});
+const growth = histVals.map((v,i)=> i===0 ? null : v - histVals[i-1]);
+new Chart(document.getElementById('chCrecimiento'), {type:'bar', data:{labels:histLabels, datasets:[{label:'Crecimiento intercensal',data:growth,backgroundColor:'#10b981',borderRadius:5}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=> c.raw==null?'Base': '+'+fmt(c.raw)+' hab.'}}},scales:{y:{ticks:{callback:(v)=>fmt(v)}}}}});
+
+// Provincias
+const provSorted = [...prov].sort((a,b)=>b['Población 2022']-a['Población 2022']);
+const top15 = provSorted.slice(0,15);
+new Chart(document.getElementById('chProvPop'), {type:'bar', data:{labels:top15.map(r=>r['Provincia']), datasets:[{label:'Población 2022',data:top15.map(r=>r['Población 2022']),backgroundColor:top15.map(r=> r['Provincia']==='Catamarca' ? '#f59e0b' : '#2563eb'),borderRadius:5}]}, options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>fmt(c.raw)}}},scales:{x:{ticks:{callback:(v)=>fmt(v)}}}}});
+const provByCrec = [...prov].sort((a,b)=>b['Crecimiento 2010-2022 (%)']-a['Crecimiento 2010-2022 (%)']);
+new Chart(document.getElementById('chProvCrec'), {type:'bar', data:{labels:provByCrec.map(r=>r['Provincia']), datasets:[{label:'Crecimiento %',data:provByCrec.map(r=>r['Crecimiento 2010-2022 (%)']),backgroundColor:provByCrec.map(r=> r['Provincia']==='Catamarca' ? '#f59e0b' : (r['Crecimiento 2010-2022 (%)']>=15?'#10b981':'#60a5fa')),borderRadius:4}]}, options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>fmtDec(c.raw,1)+'%'}}},scales:{x:{ticks:{callback:(v)=>v+'%'}}}}});
+
+function buildBubble(includeCABA){
+  const filtered = prov.filter(r => includeCABA || r['Provincia'] !== 'Ciudad Autónoma de Buenos Aires');
+  const maxPop = Math.max(...prov.map(r=>r['Población 2022']));
+  return filtered.map((r)=>({label:r['Provincia'], data:[{x:r['Superficie (km²)'], y:r['Densidad 2022 (hab/km²)'], r: Math.max(4, Math.sqrt(r['Población 2022']/maxPop)*28), pop:r['Población 2022'], prov:r['Provincia']}], backgroundColor: r['Provincia']==='Catamarca' ? 'rgba(245,158,11,0.8)' : 'rgba(37,99,235,0.55)', borderColor: r['Provincia']==='Catamarca' ? '#b45309' : '#1d4ed8', borderWidth:1}));
+}
+const bubbleChart = new Chart(document.getElementById('chBurbujas'), {type:'bubble', data:{datasets: buildBubble(false)}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>{const d=c.raw; return `${c.dataset.label}: sup. ${fmt(d.x)} km², dens. ${fmt(d.y)} hab/km², pob. ${fmt(d.pop)}`;}}}}, scales:{x:{title:{display:true,text:'Superficie (km²)'}, ticks:{callback:(v)=>fmt(v)}}, y:{title:{display:true,text:'Densidad (hab/km²)'}, ticks:{callback:(v)=>fmt(v)}}}}});
+document.getElementById('chkCABA').addEventListener('change', (e)=>{ bubbleChart.data.datasets = buildBubble(e.target.checked); bubbleChart.update(); });
+
+tableFromObjects('tblProvincias', [
+  {label:'Provincia', key:'Provincia'},
+  {label:'Población 2010', key:'Población 2010', fmt:v=>fmt(v)},
+  {label:'Población 2022', key:'Población 2022', fmt:v=>fmt(v)},
+  {label:'Crec. %', key:'Crecimiento 2010-2022 (%)', fmt:v=>fmtDec(v,1)+'%'},
+  {label:'Mujeres 2022', key:'Mujeres 2022', fmt:v=>fmt(v)},
+  {label:'Varones 2022', key:'Varones 2022', fmt:v=>fmt(v)},
+  {label:'Superficie km²', key:'Superficie (km²)', fmt:v=>fmt(v)},
+  {label:'Densidad hab/km²', key:'Densidad 2022 (hab/km²)', fmt:v=>fmtDec(v,1)}
+], provSorted);
+
+// Servicios heatmap
+(function(){
+  const cols = ['Agua de red (%)','Cloaca (%)','Gas de red para cocinar (%)','Internet en la vivienda (%)','Computadora o tablet (%)'];
+  const short = {'Agua de red (%)':'Agua de red','Cloaca (%)':'Cloaca','Gas de red para cocinar (%)':'Gas de red (cocina)','Internet en la vivienda (%)':'Internet','Computadora o tablet (%)':'PC / tablet'};
+  function color(v){ if (v == null) return '#f3f4f6'; if (v >= 90) return '#4ade80'; if (v >= 70) return '#bbf7d0'; if (v >= 40) return '#fde68a'; return '#fecaca'; }
+  function textColor(v){ return (v!=null && v < 40) ? '#7f1d1d' : '#1f2937'; }
+  let html = '<table class="heatmap"><thead><tr><th>Provincia</th>' + cols.map(c=>`<th>${short[c]}</th>`).join('') + '</tr></thead><tbody>';
+  const sorted = [...servicios].sort((a,b)=>b['Internet en la vivienda (%)']-a['Internet en la vivienda (%)']);
+  for (const r of sorted){
+    const highlight = r['Provincia']==='Catamarca' ? ' style="font-weight:700"' : '';
+    html += `<tr><td${highlight}>${r['Provincia']}${r['Provincia']==='Catamarca'?' <span class="pill">Catamarca</span>':''}</td>`;
+    for (const c of cols){ const v = r[c]; html += `<td style="background:${color(v)};color:${textColor(v)};font-weight:600">${v!=null?fmtDec(v,1)+'%':'-'}</td>`; }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('tblHeatmap').innerHTML = html;
+})();
+
+// Cocina
+const cocinaGroups = {
+  norte: ['Jujuy','Salta','Tucumán','Catamarca','La Rioja','Santiago del Estero','Formosa','Chaco','Misiones','Corrientes'],
+  cuyo: ['Mendoza','San Juan','San Luis','La Rioja','Catamarca'],
+  centro: ['Ciudad Autónoma de Buenos Aires','Buenos Aires','Córdoba','Santa Fe','Entre Ríos','La Pampa'],
+  patagonia: ['Neuquén','Río Negro','Chubut','Santa Cruz','Tierra del Fuego, Antártida e Islas del Atlántico Sur','La Pampa'],
+  top10: provSorted.slice(0,10).map(r=>r['Provincia'])
+};
+function getCocinaRows(key){
+  const names = cocinaGroups[key]; const seen = new Set(); const ordered = [];
+  for (const n of names){ if(!seen.has(n)){ seen.add(n); const row = cocina.find(r=>r['Provincia']===n); if(row) ordered.push(row);} }
+  return ordered;
+}
+const cocinaFields = [
+  {k:'Gas de red', c:'#2563eb'},
+  {k:'Gas en garrafa', c:'#f59e0b'},
+  {k:'Gas en tubo o a granel', c:'#0ea5e9'},
+  {k:'Leña o carbón', c:'#84cc16'},
+  {k:'Electricidad', c:'#8b5cf6'},
+  {k:'Otro', c:'#94a3b8'}
+];
+let cocinaChart;
+function renderCocina(groupKey){
+  const rowsC = getCocinaRows(groupKey);
+  const labels = rowsC.map(r=>r['Provincia']);
+  const datasets = cocinaFields.map(f=>({label:f.k, data: rowsC.map(r=> { const total=r['Total de hogares']||1; return +((r[f.k]||0)/total*100).toFixed(2); }), backgroundColor:f.c, borderRadius:2}));
+  const ctx = document.getElementById('chCocina');
+  if (cocinaChart) cocinaChart.destroy();
+  cocinaChart = new Chart(ctx, {type:'bar', data:{labels,datasets}, options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmtDec(c.raw,2)+'%'}}}, scales:{x:{stacked:true,ticks:{maxRotation:50,minRotation:0}}, y:{stacked:true,max:100,ticks:{callback:(v)=>v+'%'}, title:{display:true,text:'% de hogares'}}}}});
+}
+renderCocina('norte');
+document.getElementById('selCocina').addEventListener('change',(e)=>renderCocina(e.target.value));
+
+// Dispersion
+function buildScatter(includeCABA){
+  return densInet.filter(r=> includeCABA || r['Provincia'] !== 'Ciudad Autónoma de Buenos Aires').map(r=>({x:r['Densidad (hab/km²)'], y:r['Hogares con internet (%)'], label:r['Provincia']}));
+}
+const scatterChart = new Chart(document.getElementById('chDispersion'), {type:'scatter', data:{datasets:[{label:'Provincias', data: buildScatter(false), backgroundColor: buildScatter(false).map(p=> p.label==='Catamarca' ? '#f59e0b' : '#2563eb'), pointRadius:6, pointHoverRadius:8}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=> `${c.raw.label}: densidad ${fmt(c.raw.x)} hab/km², internet ${fmtDec(c.raw.y,1)}%`}}}, scales:{x:{title:{display:true,text:'Densidad (hab/km²)'},ticks:{callback:(v)=>fmt(v)}}, y:{title:{display:true,text:'Hogares con internet (%)'},ticks:{callback:(v)=>v+'%'}, min:50, max:100}}}});
+document.getElementById('chkCABADisp').addEventListener('change',(e)=>{ const pts = buildScatter(e.target.checked); scatterChart.data.datasets[0].data = pts; scatterChart.data.datasets[0].backgroundColor = pts.map(p=> p.label==='Catamarca' ? '#f59e0b' : '#2563eb'); scatterChart.update(); });
+
+// Catamarca radar
+const radarLabels = comp.map(r=>r['Indicador (% de hogares, salvo salud)']);
+new Chart(document.getElementById('chRadar'), {type:'radar', data:{labels:radarLabels, datasets:[{label:'Argentina', data:comp.map(r=>r['Argentina']), borderColor:'#2563eb', backgroundColor:'rgba(37,99,235,0.15)', pointBackgroundColor:'#2563eb'},{label:'Catamarca', data:comp.map(r=>r['Catamarca']), borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,0.18)', pointBackgroundColor:'#f59e0b'}]}, options:{responsive:true,maintainAspectRatio:false,scales:{r:{beginAtZero:true,max:100,ticks:{stepSize:20,callback:(v)=>v+'%'}}}, plugins:{tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmtDec(c.raw,1)+'%'}}}}});
+tableFromObjects('tblComparacion', [
+  {label:'Indicador', key:'Indicador (% de hogares, salvo salud)'},
+  {label:'Argentina (%)', key:'Argentina', fmt:v=>fmtDec(v,1)+'%'},
+  {label:'Catamarca (%)', key:'Catamarca', fmt:v=>fmtDec(v,1)+'%'},
+  {label:'Brecha (Cat - Arg)', key:'brecha', fmt:(v,o)=>{const b=o['Catamarca']-o['Argentina']; const s=b>0?'+':''; return s+fmtDec(b,1)+' p.p.';}}
+], comp);
+
+// Deptos
+const deptosSorted = [...deptos].sort((a,b)=>b['Población 2022']-a['Población 2022']);
+new Chart(document.getElementById('chDeptos'), {type:'bar', data:{labels:deptosSorted.map(r=>r['Departamento']), datasets:[{label:'Población 2010', data:deptosSorted.map(r=>r['Población 2010']), backgroundColor:'#93c5fd', borderRadius:4},{label:'Población 2022', data:deptosSorted.map(r=>r['Población 2022']), backgroundColor:'#2563eb', borderRadius:4}]}, options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmt(c.raw)}}}, scales:{x:{ticks:{callback:(v)=>fmt(v)}}}}});
+const deptosVar = [...deptos].sort((a,b)=>b['Variación (%)']-a['Variación (%)']);
+new Chart(document.getElementById('chDeptosVar'), {type:'bar', data:{labels:deptosVar.map(r=>r['Departamento']), datasets:[{label:'Variación %', data:deptosVar.map(r=>r['Variación (%)']), backgroundColor: deptosVar.map(r=> r['Variación (%)']>=15?'#10b981':(r['Variación (%)']>=8?'#60a5fa':'#f59e0b')), borderRadius:4}]}, options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=> (c.raw>0?'+':'')+fmtDec(c.raw,1)+'%'}}}, scales:{x:{ticks:{callback:(v)=>v+'%'}}}}});
+tableFromObjects('tblDeptos', [
+  {label:'Departamento', key:'Departamento'},
+  {label:'Población 2010', key:'Población 2010', fmt:v=>fmt(v)},
+  {label:'Población 2022', key:'Población 2022', fmt:v=>fmt(v)},
+  {label:'Variación absoluta', key:'Variación absoluta', fmt:v=> (v>0?'+':'')+fmt(v)},
+  {label:'Variación %', key:'Variación (%)', fmt:v=> (v>0?'+':'')+fmtDec(v,1)+'%'}
+], deptosSorted);
+
+// Piramide
+(function(){
+  const ctx = document.getElementById('chPiramide');
+  new Chart(ctx, {type:'bar', data:{labels: edades.map(r=>r['Edad']), datasets:[
+    {label:'Varones', data: edades.map(r=> -(r['Varones']||0)), backgroundColor:'#3b82f6', borderRadius:3, barPercentage:0.9, categoryPercentage:0.9},
+    {label:'Mujeres', data: edades.map(r=> (r['Mujeres']||0)), backgroundColor:'#ec4899', borderRadius:3, barPercentage:0.9, categoryPercentage:0.9}
+  ]}, options:{indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{tooltip:{callbacks:{label:(c)=> c.dataset.label+': '+fmt(Math.abs(c.raw))}}, legend:{position:'top'}}, scales:{x:{stacked:false,ticks:{callback:(v)=>fmt(Math.abs(v))}, suggestedMin:-2000000, suggestedMax:2000000, title:{display:true,text:'Población (varones izquierda / mujeres derecha)'}}, y:{stacked:true}}}});
+})();
+
+// Mayores
+new Chart(document.getElementById('chMayores'), {type:'line', data:{labels: mayores.map(r=>r['Año del censo']), datasets:[{label:'Argentina (%)', data: mayores.map(r=>r['Argentina (%)']), borderColor:'#2563eb', backgroundColor:'rgba(37,99,235,0.08)', tension:0.25, pointRadius:4},{label:'Catamarca (%)', data: mayores.map(r=>r['Catamarca (%)']), borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,0.08)', tension:0.25, pointRadius:4}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmtDec(c.raw,1)+'%'}}}, scales:{y:{ticks:{callback:(v)=>v+'%'}, title:{display:true,text:'% de la población'}}}}});
+
+// Nivel educativo
+new Chart(document.getElementById('chNivel'), {type:'bar', data:{labels: nivel.map(r=>r['Nivel']), datasets:[{label:'Completo', data:nivel.map(r=>r['Completo']||0), backgroundColor:'#2563eb', borderRadius:4},{label:'Incompleto', data:nivel.map(r=>r['Incompleto']||0), backgroundColor:'#93c5fd', borderRadius:4}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmt(c.raw)}}}, scales:{x:{stacked:true}, y:{stacked:true,ticks:{callback:(v)=>fmt(v)}, title:{display:true,text:'Personas'}}}}});
+
+// Embudo
+new Chart(document.getElementById('chEmbudo'), {type:'bar', data:{labels: embudo.map(r=>r['Etapa']), datasets:[{label:'Personas', data: embudo.map(r=>r['Personas']), backgroundColor:['#1e3a8a','#2563eb','#3b82f6','#60a5fa','#93c5fd','#bfdbfe'], borderRadius:6}]}, options:{indexAxis:'y', responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>fmt(c.raw)+' personas'}}}, scales:{x:{ticks:{callback:(v)=>fmt(v)}}}}});
+
+// Salud y sexo
+const saludRows = saludSexo.filter(r => String(r['Categoría']).startsWith('Cobertura de salud'));
+const sexoRows = saludSexo.filter(r => String(r['Categoría']).startsWith('Sexo'));
+function saludLabel(cat){ return cat.replace('Cobertura de salud: ','').replace(' (incluye PAMI)',''); }
+function sexoLabel(cat){ return cat.replace('Sexo registrado al nacer: ',''); }
+let saludChart, sexoChart;
+function renderSalud(jur){
+  const ctx = document.getElementById('chSalud');
+  if (saludChart) saludChart.destroy();
+  const total = saludRows.reduce((s,r)=>s+(r[jur]||0),0);
+  saludChart = new Chart(ctx, {type:'doughnut', data:{labels: saludRows.map(r=>saludLabel(r['Categoría'])), datasets:[{data: saludRows.map(r=>r[jur]), backgroundColor:['#2563eb','#f59e0b','#10b981','#94a3b8'], borderWidth:2, borderColor:'#fff'}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}, tooltip:{callbacks:{label:(c)=> c.label+': '+fmt(c.raw)+' ('+fmtDec(c.raw/total*100,1)+'%)'}}}}});
+}
+function renderSexo(jur){
+  const ctx = document.getElementById('chSexo');
+  if (sexoChart) sexoChart.destroy();
+  const total = sexoRows.reduce((s,r)=>s+(r[jur]||0),0);
+  sexoChart = new Chart(ctx, {type:'pie', data:{labels: sexoRows.map(r=>sexoLabel(r['Categoría'])), datasets:[{data: sexoRows.map(r=>r[jur]), backgroundColor:['#ec4899','#3b82f6'], borderWidth:2, borderColor:'#fff'}]}, options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}, tooltip:{callbacks:{label:(c)=> c.label+': '+fmt(c.raw)+' ('+fmtDec(c.raw/total*100,1)+'%)'}}}}});
+}
+renderSalud('Argentina'); renderSexo('Argentina');
+document.getElementById('selSalud').addEventListener('change', e=>renderSalud(e.target.value));
+document.getElementById('selSexo').addEventListener('change', e=>renderSexo(e.target.value));
+</script>
+</body>
+</html>
